@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💘 Matching App</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #f7f0f5;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 16px 40px;
+}
+#pw-screen {
+  position: fixed; inset: 0;
+  background: #f7f0f5;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 999; gap: 16px; padding: 32px;
+}
+#pw-screen h2 { font-size: 28px; font-weight: 800; color: #1a1a1a; }
+#pw-screen p { font-size: 14px; color: #aaa; margin-top: -8px; }
+#pw-input-wrap { position: relative; width: 100%; max-width: 280px; }
+#pw-input {
+  width: 100%;
+  padding: 14px 48px 14px 18px; border-radius: 14px;
+  border: 2px solid #e5e5e5; font-size: 16px;
+  text-align: center; letter-spacing: 2px;
+  outline: none; transition: border .2s;
+}
+#pw-input:focus { border-color: #8b5cf6; }
+#pw-eye {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer;
+  font-size: 20px; color: #bbb; padding: 4px;
+  transition: color .15s; line-height: 1;
+}
+#pw-eye:hover { color: #8b5cf6; }
+#pw-btn {
+  width: 100%; max-width: 280px;
+  padding: 14px; border-radius: 14px;
+  border: none; background: #8b5cf6; color: white;
+  font-size: 16px; font-weight: 700; cursor: pointer;
+  transition: opacity .15s;
+}
+#pw-btn:hover { opacity: .88; }
+#pw-error { font-size: 13px; color: #f43f5e; display: none; }
+#main-app { display: none; width: 100%; flex-direction: column; align-items: center; }
+h1 { font-size: 24px; font-weight: 700; color: #1a1a1a; margin-bottom: 4px; letter-spacing: -0.5px; }
+.subtitle { font-size: 13px; color: #aaa; margin-bottom: 18px; }
+.stats { display: flex; gap: 10px; margin-bottom: 16px; }
+.stat { background: white; border-radius: 14px; padding: 10px 18px; text-align: center; box-shadow: 0 1px 6px rgba(0,0,0,.07); }
+.stat-num { font-size: 22px; font-weight: 700; }
+.stat-lbl { font-size: 11px; color: #bbb; margin-top: 1px; }
+.s-like .stat-num { color: #22c55e; }
+.s-nope .stat-num { color: #f43f5e; }
+.s-match .stat-num { color: #8b5cf6; }
+
+/* Limit banner */
+#limit-banner {
+  display: none; width: 300px;
+  border-radius: 16px; padding: 13px 16px;
+  margin-bottom: 14px; font-size: 13px; line-height: 1.6;
+  animation: slideDown .3s ease;
+}
+@keyframes slideDown { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+#limit-banner.warn { background: #fff7ed; border: 1px solid #fed7aa; color: #92400e; }
+#limit-banner.block { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; }
+#limit-banner .ban-title { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+#limit-banner .ban-sub { font-size: 12px; opacity: .9; }
+#limit-banner .ban-timer {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(0,0,0,.06); border-radius: 20px;
+  padding: 3px 10px; font-size: 12px; font-weight: 600; margin-top: 6px;
+}
+#limit-banner .ban-upgrade {
+  display: block; width: 100%; margin-top: 10px; padding: 9px;
+  background: #be123c; color: white; border: none; border-radius: 99px;
+  font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity .15s;
+}
+#limit-banner .ban-upgrade:hover { opacity: .85; }
+
+#stack { position: relative; width: 300px; height: 420px; margin-bottom: 20px; }
+.card {
+  position: absolute; width: 300px; height: 420px;
+  border-radius: 22px; overflow: hidden;
+  background: #e5e5e5; cursor: grab;
+  user-select: none;
+  box-shadow: 0 8px 32px rgba(0,0,0,.13);
+  transition: box-shadow .2s;
+}
+.card:active { cursor: grabbing; }
+.card img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.card-counter {
+  position: absolute; top: 14px; right: 14px;
+  background: rgba(0,0,0,.38); color: white;
+  border-radius: 20px; padding: 4px 10px; font-size: 12px;
+}
+.stamp {
+  position: absolute; top: 32px;
+  padding: 8px 18px; border-radius: 8px;
+  font-size: 22px; font-weight: 800;
+  border: 3px solid; opacity: 0;
+  pointer-events: none; letter-spacing: 2px; text-transform: uppercase;
+}
+.stamp-like { left: 16px; color: #22c55e; border-color: #22c55e; transform: rotate(-15deg); }
+.stamp-nope { right: 16px; color: #f43f5e; border-color: #f43f5e; transform: rotate(15deg); }
+.btns { display: flex; gap: 16px; align-items: center; margin-bottom: 28px; }
+.btn {
+  width: 62px; height: 62px; border-radius: 50%; border: none;
+  cursor: pointer; font-size: 26px;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .12s; background: white;
+  box-shadow: 0 3px 14px rgba(0,0,0,.12);
+}
+.btn:hover { transform: scale(1.08); }
+.btn:active { transform: scale(0.92); }
+.btn-nope { color: #f43f5e; }
+.btn-undo { color: #aaa; font-size: 20px; width: 50px; height: 50px; }
+.btn-like { color: #22c55e; }
+#qr-modal {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.6); z-index: 300;
+  align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+#qr-modal.show { display: flex; }
+#qr-box {
+  background: white; border-radius: 24px;
+  padding: 24px; text-align: center;
+  width: 300px; max-width: 90vw;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+#qr-box h3 { font-size: 18px; font-weight: 700; color: #1a1a1a; margin-bottom: 4px; }
+#qr-box p { font-size: 13px; color: #aaa; margin-bottom: 16px; }
+#qr-img { width: 100%; border-radius: 14px; display: block; }
+#qr-close {
+  margin-top: 16px; background: #1a1a1a; color: white;
+  border: none; border-radius: 99px; padding: 12px 32px;
+  font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .15s;
+}
+#qr-close:hover { opacity: .8; }
+#match-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(139,92,246,.85); z-index: 200;
+  align-items: center; justify-content: center; animation: fadeIn .3s;
+}
+#match-overlay.show { display: flex; }
+@keyframes fadeIn { from { opacity:0; transform:scale(.95); } to { opacity:1; transform:scale(1); } }
+#match-box { background: white; border-radius: 28px; padding: 32px 24px; text-align: center; width: 280px; }
+.match-emoji { font-size: 42px; margin-bottom: 6px; }
+.match-title { font-size: 24px; font-weight: 800; color: #8b5cf6; margin-bottom: 4px; }
+.match-sub { font-size: 13px; color: #bbb; margin-bottom: 20px; }
+.match-faces { display: flex; justify-content: center; margin-bottom: 20px; }
+.match-face { width: 76px; height: 76px; border-radius: 50%; overflow: hidden; border: 3px solid white; box-shadow: 0 0 0 3px #8b5cf6; }
+.match-face:last-child { margin-left: -22px; }
+.match-face img { width: 100%; height: 100%; object-fit: cover; }
+.my-face {
+  width: 76px; height: 76px; border-radius: 50%;
+  background: linear-gradient(135deg,#8b5cf6,#ec4899);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px; border: 3px solid white; box-shadow: 0 0 0 3px #ec4899; flex-shrink: 0;
+}
+.match-btns { display: flex; gap: 10px; justify-content: center; }
+.match-btn { border: none; border-radius: 99px; padding: 12px 20px; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+.match-btn:hover { opacity: .85; }
+.btn-see-qr { background: #8b5cf6; color: white; }
+.btn-continue { background: #f3f4f6; color: #555; }
+#empty { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #ccc; }
+#empty-icon { font-size: 52px; }
+#empty p { font-size: 15px; }
+#btn-reset { background: #1a1a1a; color: white; border: none; border-radius: 99px; padding: 12px 28px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+#matches-section { width: 100%; max-width: 340px; }
+#matches-label { font-size: 12px; color: #bbb; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; display: none; }
+#matches-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-avatar { width: 54px; height: 54px; border-radius: 50%; overflow: hidden; border: 2.5px solid #8b5cf6; cursor: pointer; transition: transform .15s; }
+.m-avatar:hover { transform: scale(1.1); }
+.m-avatar img { width: 100%; height: 100%; object-fit: cover; }
+</style>
+</head>
+<body>
+
+<div id="pw-screen">
+  <h2>💘 Matching</h2>
+  <p>กรุณากรอกรหัสผ่านเพื่อเข้าใช้งาน</p>
+  <div id="pw-input-wrap">
+    <input id="pw-input" type="password" placeholder="รหัสผ่าน" onkeydown="if(event.key==='Enter')checkPassword()">
+    <button id="pw-eye" type="button" onclick="togglePw()" tabindex="-1">👁️</button>
+  </div>
+  <button id="pw-btn" onclick="checkPassword()">เข้าสู่ระบบ</button>
+  <span id="pw-error">รหัสผ่านไม่ถูกต้อง</span>
+</div>
+
+<div id="main-app">
+  <h1>💘 Matching</h1>
+  <p class="subtitle">เลื่อนขวา = ชอบ · เลื่อนซ้าย = ข้าม</p>
+
+  <div class="stats">
+    <div class="stat s-like"><div class="stat-num" id="n-like">0</div><div class="stat-lbl">ชอบ</div></div>
+    <div class="stat s-nope"><div class="stat-num" id="n-nope">0</div><div class="stat-lbl">ข้าม</div></div>
+    <div class="stat s-match"><div class="stat-num" id="n-match">0</div><div class="stat-lbl">แมตช์</div></div>
+  </div>
+
+  <div id="limit-banner">
+    <div class="ban-title" id="ban-title"></div>
+    <div class="ban-sub" id="ban-sub"></div>
+    <div class="ban-timer">🕐 รีเซ็ตใน <span id="ban-countdown">--:--:--</span></div>
+    <button class="ban-upgrade" onclick="window.location.href='upgrade.html'">อัปเกรดเป็น Premium ✨</button>
+  </div>
+
+  <div id="stack">
+    <div id="empty" style="display:none">
+      <div id="empty-icon">🌸</div>
+      <p>หมดการ์ดแล้ว</p>
+      <button id="btn-reset" onclick="init()">เริ่มใหม่</button>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button class="btn btn-nope" onclick="btnSwipe('left')" title="ข้าม">✕</button>
+    <button class="btn btn-undo" onclick="undo()" title="ย้อนกลับ">↩</button>
+    <button class="btn btn-like" onclick="btnSwipe('right')" title="ชอบ">♥</button>
+  </div>
+
+  <div id="matches-section">
+    <div id="matches-label">แมตช์ของคุณ</div>
+    <div id="matches-grid"></div>
+  </div>
+</div>
+
+<div id="match-overlay">
+  <div id="match-box">
+    <div class="match-emoji">💘</div>
+    <div class="match-title">It's a Match!</div>
+    <div class="match-sub">คุณแมตชิ่งกัน</div>
+    <div class="match-faces" id="match-faces"></div>
+    <div class="match-btns">
+      <button class="match-btn btn-see-qr" onclick="showMatchQR()">ดู QR ได้เลย</button>
+      <button class="match-btn btn-continue" onclick="closeMatch()">ดูต่อ</button>
+    </div>
+  </div>
+</div>
+
+<div id="qr-modal">
+  <div id="qr-box">
+    <h3>💌 คุณสามารถติดต่อกันได้แล้ว</h3>
+    <p>สแกน QR เพื่อเพิ่มเพื่อนใน LINE</p>
+    <img id="qr-img" src="" alt="QR Code">
+    <button id="qr-close" onclick="closeQR()">ปิด</button>
+  </div>
+</div>
+
+<script>
+const DATA = [
+  { person: 'https://randomuser.me/api/portraits/women/11.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line1' },
+  { person: 'https://randomuser.me/api/portraits/women/22.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line2' },
+  { person: 'https://randomuser.me/api/portraits/women/33.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line3' },
+  { person: 'https://randomuser.me/api/portraits/women/44.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line4' },
+  { person: 'https://randomuser.me/api/portraits/women/55.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line5' },
+  { person: 'https://randomuser.me/api/portraits/women/66.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line6' },
+  { person: 'https://randomuser.me/api/portraits/women/77.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line7' },
+  { person: 'https://randomuser.me/api/portraits/women/88.jpg', full: 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=line8' },
+];
+
+const DAILY_LIMIT = 5;
+let deck = [], history = [], likedSet = new Set(), matchList = [], theirLikes = new Set();
+let dragging = false, startX = 0, startY = 0, dx = 0, activeCard = null;
+let pendingMatchIdx = -1;
+let swipesToday = 0;
+let countdownInterval = null;
+
+const RESET_HOURS = 8;
+const RESET_MS = RESET_HOURS * 60 * 60 * 1000;
+
+function loadSwipeCount() {
+  const raw = localStorage.getItem('swipe_data');
+  if (raw) {
+    const data = JSON.parse(raw);
+    const elapsed = Date.now() - data.ts;
+    if (elapsed < RESET_MS) {
+      swipesToday = data.count;
+      return;
+    }
+  }
+  swipesToday = 0;
+}
+function saveSwipeCount() {
+  const raw = localStorage.getItem('swipe_data');
+  let ts = Date.now();
+  if (raw) {
+    const data = JSON.parse(raw);
+    if (Date.now() - data.ts < RESET_MS) ts = data.ts; // keep original start time
+  }
+  localStorage.setItem('swipe_data', JSON.stringify({ count: swipesToday, ts }));
+}
+function getSecondsUntilReset() {
+  const raw = localStorage.getItem('swipe_data');
+  if (!raw) return RESET_MS / 1000;
+  const data = JSON.parse(raw);
+  const remaining = RESET_MS - (Date.now() - data.ts);
+  return Math.max(0, Math.floor(remaining / 1000));
+}
+function formatCountdown(secs) {
+  const h = String(Math.floor(secs / 3600)).padStart(2,'0');
+  const m = String(Math.floor((secs % 3600) / 60)).padStart(2,'0');
+  const s = String(secs % 60).padStart(2,'0');
+  return h + ':' + m + ':' + s;
+}
+function startCountdown() {
+  if (countdownInterval) clearInterval(countdownInterval);
+  countdownInterval = setInterval(() => {
+    const secs = getSecondsUntilReset();
+    document.getElementById('ban-countdown').textContent = formatCountdown(secs);
+    if (secs <= 0) {
+      clearInterval(countdownInterval);
+      swipesToday = 0;
+      localStorage.removeItem('swipe_data');
+      hideBanner();
+    }
+  }, 1000);
+  document.getElementById('ban-countdown').textContent = formatCountdown(getSecondsUntilReset());
+}
+function showBanner(type) {
+  const banner = document.getElementById('limit-banner');
+  document.getElementById('ban-title').textContent = type === 'warn'
+    ? '⚠️ เหลือสิทธิ์แมตชิ่งอีก 1 ครั้งวันนี้'
+    : '🔒 ใช้สิทธิ์แมตชิ่งครบ 5 ครั้งแล้ว';
+  document.getElementById('ban-sub').textContent = type === 'warn'
+    ? 'อยากแมตชิ่งได้มากขึ้น? อัปเกรดเป็น Premium ได้เลยค่ะ'
+    : 'สิทธิ์จะรีเซ็ตใน 8 ชั่วโมง นับจากครั้งแรกที่สไวป์';
+  banner.className = type;
+  banner.style.display = 'block';
+  startCountdown();
+}
+function hideBanner() {
+  document.getElementById('limit-banner').style.display = 'none';
+  if (countdownInterval) clearInterval(countdownInterval);
+}
+function isBlocked() { return !isAdmin && swipesToday >= DAILY_LIMIT; }
+function checkLimitBanner() {
+  if (isAdmin) { hideBanner(); return; }
+  if (swipesToday >= DAILY_LIMIT) showBanner('block');
+  else if (swipesToday === DAILY_LIMIT - 1) showBanner('warn');
+  else hideBanner();
+}
+
+function shuffle(arr) {
+  for (let i = arr.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+  return arr;
+}
+function init() {
+  loadSwipeCount();
+  deck = shuffle([...Array(DATA.length).keys()]);
+  theirLikes = new Set(deck.filter(() => Math.random() > 0.4));
+  history = []; likedSet.clear(); matchList = [];
+  document.getElementById('n-like').textContent = 0;
+  document.getElementById('n-nope').textContent = 0;
+  document.getElementById('n-match').textContent = 0;
+  document.getElementById('matches-grid').innerHTML = '';
+  document.getElementById('matches-label').style.display = 'none';
+  checkLimitBanner();
+  renderStack();
+}
+function renderStack() {
+  document.querySelectorAll('.card').forEach(c => c.remove());
+  if (deck.length === 0) { document.getElementById('empty').style.display = 'flex'; return; }
+  document.getElementById('empty').style.display = 'none';
+  const show = deck.slice(0, 3);
+  [...show].reverse().forEach((idx, ri) => {
+    const depth = show.length - 1 - ri;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.idx = idx;
+    card.style.cssText = `z-index:${depth+1};transform:scale(${1-depth*0.03}) translateY(${depth*12}px);transition:${depth===0?'none':'transform .3s'};`;
+    card.innerHTML = `<img src="${DATA[idx].person}" alt="profile"><div class="card-counter">${deck.length}/${DATA.length}</div><div class="stamp stamp-like" id="sl${idx}">LIKE</div><div class="stamp stamp-nope" id="sn${idx}">NOPE</div>`;
+    if (depth === 0) attachDrag(card, idx);
+    document.getElementById('stack').appendChild(card);
+  });
+  activeCard = document.querySelector('.card:last-child');
+}
+function attachDrag(card, idx) {
+  function start(e) {
+    if (isBlocked()) return;
+    dragging = true; dx = 0;
+    startX = e.touches ? e.touches[0].clientX : e.clientX;
+    startY = e.touches ? e.touches[0].clientY : e.clientY;
+    card.style.transition = 'none';
+    document.addEventListener('mousemove', move);
+    document.addEventListener('touchmove', move, {passive:true});
+    document.addEventListener('mouseup', end);
+    document.addEventListener('touchend', end);
+  }
+  function move(e) {
+    if (!dragging) return;
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    dx = cx - startX;
+    const dy = cy - startY;
+    card.style.transform = `translateX(${dx}px) translateY(${dy*.3}px) rotate(${dx*.07}deg)`;
+    const sl = document.getElementById('sl'+idx), sn = document.getElementById('sn'+idx);
+    if (dx > 15) { sl.style.opacity = Math.min((dx-15)/55,1); sn.style.opacity = 0; }
+    else if (dx < -15) { sn.style.opacity = Math.min((-dx-15)/55,1); sl.style.opacity = 0; }
+    else { sl.style.opacity = 0; sn.style.opacity = 0; }
+  }
+  function end() {
+    if (!dragging) return;
+    dragging = false;
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('touchmove', move);
+    document.removeEventListener('mouseup', end);
+    document.removeEventListener('touchend', end);
+    if (dx > 80) doSwipe(card, idx, 'right');
+    else if (dx < -80) doSwipe(card, idx, 'left');
+    else {
+      card.style.transition = 'transform .4s cubic-bezier(.175,.885,.32,1.275)';
+      card.style.transform = 'scale(1) translateY(0)';
+    }
+  }
+  card.addEventListener('mousedown', start);
+  card.addEventListener('touchstart', start, {passive:true});
+}
+function btnSwipe(dir) {
+  if (isBlocked()) return;
+  if (!activeCard) return;
+  doSwipe(activeCard, parseInt(activeCard.dataset.idx), dir);
+}
+function doSwipe(card, idx, dir) {
+  if (isBlocked()) return;
+  const deckIdx = deck.indexOf(idx);
+  if (deckIdx === -1) return;
+  swipesToday++;
+  saveSwipeCount();
+  history.push({idx, dir});
+  deck.splice(deckIdx, 1);
+  card.style.transition = 'transform .35s ease, opacity .35s';
+  card.style.transform = `translateX(${dir==='right'?520:-520}px) rotate(${dir==='right'?22:-22}deg)`;
+  card.style.opacity = '0';
+  if (dir === 'right') {
+    likedSet.add(idx);
+    document.getElementById('n-like').textContent = likedSet.size;
+    if (theirLikes.has(idx)) {
+      matchList.push(idx);
+      document.getElementById('n-match').textContent = matchList.length;
+      addMatchThumb(idx);
+      pendingMatchIdx = idx;
+      setTimeout(() => showMatchPopup(idx), 380);
+    }
+  } else {
+    document.getElementById('n-nope').textContent = history.filter(h=>h.dir==='left').length;
+  }
+  checkLimitBanner();
+  setTimeout(renderStack, 340);
+}
+function undo() {
+  if (history.length === 0) return;
+  const last = history.pop();
+  deck.unshift(last.idx);
+  swipesToday = Math.max(0, swipesToday - 1);
+  saveSwipeCount();
+  if (last.dir === 'right') {
+    likedSet.delete(last.idx);
+    document.getElementById('n-like').textContent = likedSet.size;
+    if (matchList.includes(last.idx)) {
+      matchList.splice(matchList.indexOf(last.idx), 1);
+      document.getElementById('n-match').textContent = matchList.length;
+      rebuildMatchThumbs();
+    }
+  } else {
+    document.getElementById('n-nope').textContent = history.filter(h=>h.dir==='left').length;
+  }
+  checkLimitBanner();
+  renderStack();
+}
+function addMatchThumb(idx) {
+  document.getElementById('matches-label').style.display = 'block';
+  const div = document.createElement('div');
+  div.className = 'm-avatar'; div.dataset.idx = idx;
+  div.innerHTML = `<img src="${DATA[idx].person}" alt="">`;
+  div.onclick = () => openQR(idx);
+  document.getElementById('matches-grid').prepend(div);
+}
+function rebuildMatchThumbs() {
+  document.getElementById('matches-grid').innerHTML = '';
+  if (matchList.length === 0) { document.getElementById('matches-label').style.display = 'none'; return; }
+  matchList.forEach(addMatchThumb);
+}
+function showMatchPopup(idx) {
+  const faces = document.getElementById('match-faces');
+  faces.innerHTML = `<div class="my-face">😊</div><div class="match-face" style="margin-left:-22px"><img src="${DATA[idx].person}"></div>`;
+  document.getElementById('match-overlay').classList.add('show');
+}
+function showMatchQR() { closeMatch(); openQR(pendingMatchIdx); }
+function closeMatch() { document.getElementById('match-overlay').classList.remove('show'); }
+function openQR(idx) { document.getElementById('qr-img').src = DATA[idx].full; document.getElementById('qr-modal').classList.add('show'); }
+function closeQR() { document.getElementById('qr-modal').classList.remove('show'); }
+function togglePw() {
+  const input = document.getElementById('pw-input');
+  const eye = document.getElementById('pw-eye');
+  if (input.type === 'password') {
+    input.type = 'text';
+    eye.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    eye.textContent = '👁️';
+  }
+}
+const ADMIN_PW = 'a8899';
+let isAdmin = false;
+
+function checkPassword() {
+  const pw = document.getElementById('pw-input').value;
+  if (pw === '40plus000' || pw === ADMIN_PW) {
+    isAdmin = pw === ADMIN_PW;
+    document.getElementById('pw-screen').style.display = 'none';
+    const app = document.getElementById('main-app');
+    app.style.display = 'flex';
+    init();
+  } else {
+    document.getElementById('pw-error').style.display = 'block';
+    document.getElementById('pw-input').value = '';
+    document.getElementById('pw-input').focus();
+  }
+}
+</script>
+</div>
+</body>
+</html>
